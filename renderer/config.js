@@ -1,5 +1,6 @@
 const urlInput = document.getElementById('url');
 const speedInput = document.getElementById('speed');
+const refreshIntervalInput = document.getElementById('refreshInterval');
 const cycleCheckbox = document.getElementById('cycle');
 const startBtn = document.getElementById('start');
 const errorDiv = document.getElementById('error');
@@ -24,6 +25,7 @@ startBtn.addEventListener('click', async () => {
 
   const url = urlInput.value.trim();
   const speed = speedInput.value.trim();
+  const refreshInterval = refreshIntervalInput.value.trim();
   const cycle = cycleCheckbox.checked;
 
   if (!url) {
@@ -39,9 +41,16 @@ startBtn.addEventListener('click', async () => {
     return;
   }
 
+  const refreshIntervalNum = parseFloat(refreshInterval);
+  if (!refreshInterval || !isFinite(refreshIntervalNum) || refreshIntervalNum < 1) {
+    showError('Please enter a valid refresh interval (minimum 1 min).');
+    refreshIntervalInput.focus();
+    return;
+  }
+
   setLoading(true);
 
-  const result = await window.api.validateAndStart({ url, speed: speedNum, cycle });
+  const result = await window.api.validateAndStart({ url, speed: speedNum, cycle, refreshInterval: refreshIntervalNum });
 
   setLoading(false);
 
@@ -52,7 +61,7 @@ startBtn.addEventListener('click', async () => {
 });
 
 // Allow submitting with Enter key from any field
-[urlInput, speedInput].forEach((el) => {
+[urlInput, speedInput, refreshIntervalInput].forEach((el) => {
   el.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') startBtn.click();
   });

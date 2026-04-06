@@ -3,6 +3,7 @@ const path = require('path');
 
 let configWindow = null;
 let scrollerWindow = null;
+let refreshTimer = null;
 
 function restoreConfigWindow() {
   if (!configWindow || configWindow.isDestroyed()) return;
@@ -33,7 +34,7 @@ function restoreConfigWindow() {
 function createConfigWindow() {
   configWindow = new BrowserWindow({
     width: 520,
-    height: 420,
+    height: 480,
     resizable: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -64,6 +65,7 @@ function buildScrollScript(speed, cycle) {
       let rewinding = false;
       let activeContainer = null;
       let lastContainerScanMs = 0;
+      let accumulator = 0;
 
       function getWindowScrollState() {
         const docEl = document.documentElement;
@@ -134,11 +136,16 @@ function buildScrollScript(speed, cycle) {
           if (latest.top <= 2) {
             latest.scrollToTop();
             rewinding = false;
+            accumulator = 0;
           }
           return;
         }
 
-        latest.scrollBy(PX_PER_TICK);
+        accumulator += PX_PER_TICK;
+        const pxToScroll = Math.floor(accumulator);
+        if (pxToScroll < 1) return;
+        accumulator -= pxToScroll;
+        latest.scrollBy(pxToScroll);
 
         const projectedTop = latest.top + PX_PER_TICK;
         const atBottom = projectedTop >= (latest.maxTop - 2);
@@ -155,7 +162,7 @@ function buildScrollScript(speed, cycle) {
   `;
 }
 
-function createScrollerWindow(url, speed, cycle) {
+function createScrollerWindow(url, speed, cycle, refreshIntervalMs) {
   const isMac = process.platform === 'darwin';
 
   // Strip CSP headers so the injected scroll script is not blocked
@@ -185,6 +192,11 @@ function createScrollerWindow(url, speed, cycle) {
     scrollerWindow.show();
     scrollerWindow.focus();
 
+    refreshTimer = setInterval(() => {
+      if (!scrollerWindow || scrollerWindow.isDestroyed()) return;
+      scrollerWindow.webContents.reload();
+    }, refreshIntervalMs);
+
     if (!isMac) {
       if (configWindow && !configWindow.isDestroyed()) {
         configWindow.hide();
@@ -199,11 +211,16 @@ function createScrollerWindow(url, speed, cycle) {
     }
   });
 
-  scrollerWindow.webContents.once('did-finish-load', () => {
+  scrollerWindow.webContents.on('did-finish-load', () => {
+    if (!scrollerWindow || scrollerWindow.isDestroyed()) return;
     scrollerWindow.webContents.executeJavaScript(buildScrollScript(speed, cycle));
   });
 
   scrollerWindow.on('closed', () => {
+    if (refreshTimer) {
+      clearInterval(refreshTimer);
+      refreshTimer = null;
+    }
     session.defaultSession.webRequest.onHeadersReceived(null);
     globalShortcut.unregister('Escape');
     scrollerWindow = null;
@@ -242,11 +259,17 @@ function createScrollerWindow(url, speed, cycle) {
   });
 }
 
-ipcMain.handle('validate-and-start', async (_event, { url, speed, cycle }) => {
+ipcMain.handle('validate-and-start', async (_event, { url, speed, cycle, refreshInterval }) => {
   // Validate speed
   const speedNum = parseFloat(speed);
   if (!isFinite(speedNum) || speedNum < 1 || speedNum > 2000) {
     return { ok: false, error: 'Speed must be a number between 1 and 2000.' };
+  }
+
+  // Validate refresh interval (minutes)
+  const refreshIntervalNum = parseFloat(refreshInterval);
+  if (!isFinite(refreshIntervalNum) || refreshIntervalNum < 1 || refreshIntervalNum > 1440) {
+    return { ok: false, error: 'Refresh interval must be a number between 1 and 1440 minutes.' };
   }
 
   // Validate URL syntax
@@ -276,7 +299,7 @@ ipcMain.handle('validate-and-start', async (_event, { url, speed, cycle }) => {
   }
 
   // All good — launch scroller. Config window is hidden once scroller is visible.
-  createScrollerWindow(url, speedNum, cycle);
+  createScrollerWindow(url, speedNum, cycle, refreshIntervalNum * 60 * 1000);
   return { ok: true };
 });
 

@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Auto-scrolling web page presenter",
   "main": "main.js",
+  "author": "Lorenzo Mattei",
   "scripts": {
     "start": "electron .",
     "build:mac": "electron-builder --mac",
@@ -10,10 +11,11 @@
     "build": "electron-builder --mac --win"
   },
   "dependencies": {
-    "electron": "^29.0.0"
+    
   },
   "devDependencies": {
-    "electron-builder": "^24.0.0"
+    "electron-builder": "^24.0.0",
+    "electron": "^29.0.0"
   },
   "build": {
     "appId": "com.loremattei.plpresenter",
