@@ -31,6 +31,16 @@
       color: #e94560;
       margin-bottom: 28px;
       letter-spacing: 0.02em;
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    .version {
+      font-size: 0.75rem;
+      font-weight: 400;
+      color: #505870;
+      letter-spacing: 0.04em;
     }
 
     .field {
@@ -120,7 +130,7 @@
 </head>
 <body>
   <div class="card">
-    <h1>PLPresenter</h1>
+    <h1>PLPresenter <span class="version" id="version"></span></h1>
 
     <div class="field">
       <label for="url">Page URL</label>
@@ -135,6 +145,11 @@
     <div class="field">
       <label for="refreshInterval">Refresh Interval (min)</label>
       <input type="number" id="refreshInterval" placeholder="5" min="1" max="1440" value="5" />
+    </div>
+
+    <div class="field">
+      <label for="zoom">Zoom (%)</label>
+      <input type="number" id="zoom" placeholder="100" min="10" max="500" value="100" />
     </div>
 
     <div class="cycle-row">

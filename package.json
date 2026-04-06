@@ -1,6 +1,6 @@
 {
   "name": "plpresenter",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Auto-scrolling web page presenter",
   "main": "main.js",
   "author": "Lorenzo Mattei",

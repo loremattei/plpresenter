@@ -34,7 +34,7 @@ function restoreConfigWindow() {
 function createConfigWindow() {
   configWindow = new BrowserWindow({
     width: 520,
-    height: 480,
+    height: 570,
     resizable: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -162,7 +162,7 @@ function buildScrollScript(speed, cycle) {
   `;
 }
 
-function createScrollerWindow(url, speed, cycle, refreshIntervalMs) {
+function createScrollerWindow(url, speed, cycle, refreshIntervalMs, zoom) {
   const isMac = process.platform === 'darwin';
 
   // Strip CSP headers so the injected scroll script is not blocked
@@ -189,6 +189,7 @@ function createScrollerWindow(url, speed, cycle, refreshIntervalMs) {
   scrollerWindow.once('ready-to-show', () => {
     if (!scrollerWindow || scrollerWindow.isDestroyed()) return;
 
+    scrollerWindow.webContents.setZoomFactor(zoom / 100);
     scrollerWindow.show();
     scrollerWindow.focus();
 
@@ -259,11 +260,21 @@ function createScrollerWindow(url, speed, cycle, refreshIntervalMs) {
   });
 }
 
-ipcMain.handle('validate-and-start', async (_event, { url, speed, cycle, refreshInterval }) => {
+ipcMain.on('get-version', (event) => {
+  event.returnValue = app.getVersion();
+});
+
+ipcMain.handle('validate-and-start', async (_event, { url, speed, cycle, refreshInterval, zoom }) => {
   // Validate speed
   const speedNum = parseFloat(speed);
   if (!isFinite(speedNum) || speedNum < 1 || speedNum > 2000) {
     return { ok: false, error: 'Speed must be a number between 1 and 2000.' };
+  }
+
+  // Validate zoom
+  const zoomNum = parseFloat(zoom);
+  if (!isFinite(zoomNum) || zoomNum < 10 || zoomNum > 500) {
+    return { ok: false, error: 'Zoom must be a number between 10 and 500.' };
   }
 
   // Validate refresh interval (minutes)
@@ -299,7 +310,7 @@ ipcMain.handle('validate-and-start', async (_event, { url, speed, cycle, refresh
   }
 
   // All good — launch scroller. Config window is hidden once scroller is visible.
-  createScrollerWindow(url, speedNum, cycle, refreshIntervalNum * 60 * 1000);
+  createScrollerWindow(url, speedNum, cycle, refreshIntervalNum * 60 * 1000, zoomNum);
   return { ok: true };
 });
 
